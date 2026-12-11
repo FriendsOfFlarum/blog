@@ -24,9 +24,10 @@ use PHPUnit\Framework\Attributes\Test;
 /**
  * Characterizes `POST /api/blogMeta` (the settings-modal path): writers may
  * attach meta to an existing discussion, a discussion only ever gets one meta
- * record (creating again updates it), and the review flag is computed
- * server-side — articles older than 30 seconds are treated as conversions of
- * existing discussions and auto-approved even when review is required.
+ * record (creating again updates it), and the review flag of new meta is
+ * computed server-side — articles older than 30 seconds are treated as
+ * conversions of existing discussions and auto-approved even when review is
+ * required. Meta that already exists keeps its review state.
  */
 class CreateBlogMetaTest extends TestCase
 {
@@ -38,6 +39,8 @@ class CreateBlogMetaTest extends TestCase
     const FRESH_DISCUSSION = 2; // created just now -> subject to review
     const DISCUSSION_WITH_META = 3;
     const RESTRICTED_DISCUSSION = 4; // in a restricted tag the writer cannot see
+    const PENDING_ARTICLE = 5; // the writer's own article, awaiting review
+    const FRESH_PUBLISHED_ARTICLE = 6; // approved within its first 30 seconds
 
     public function setUp(): void
     {
@@ -71,18 +74,24 @@ class CreateBlogMetaTest extends TestCase
                 ['id' => self::FRESH_DISCUSSION, 'title' => 'Fresh discussion', 'slug' => 'fresh-discussion', 'user_id' => self::WRITER, 'first_post_id' => 2, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now],
                 ['id' => self::DISCUSSION_WITH_META, 'title' => 'Existing article', 'slug' => 'existing-article', 'user_id' => self::WRITER, 'first_post_id' => 3, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old],
                 ['id' => self::RESTRICTED_DISCUSSION, 'title' => 'Staff only', 'slug' => 'staff-only', 'user_id' => 1, 'first_post_id' => 4, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old],
+                ['id' => self::PENDING_ARTICLE, 'title' => 'Pending article', 'slug' => 'pending-article', 'user_id' => self::WRITER, 'first_post_id' => 5, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old],
+                ['id' => self::FRESH_PUBLISHED_ARTICLE, 'title' => 'Fresh published article', 'slug' => 'fresh-published-article', 'user_id' => self::WRITER, 'first_post_id' => 6, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now],
             ],
             Post::class => [
                 ['id' => 1, 'discussion_id' => self::OLD_DISCUSSION, 'number' => 1, 'user_id' => self::WRITER, 'type' => 'comment', 'content' => '<t><p>Old.</p></t>', 'created_at' => $old],
                 ['id' => 2, 'discussion_id' => self::FRESH_DISCUSSION, 'number' => 1, 'user_id' => self::WRITER, 'type' => 'comment', 'content' => '<t><p>Fresh.</p></t>', 'created_at' => $now],
                 ['id' => 3, 'discussion_id' => self::DISCUSSION_WITH_META, 'number' => 1, 'user_id' => self::WRITER, 'type' => 'comment', 'content' => '<t><p>Existing.</p></t>', 'created_at' => $old],
                 ['id' => 4, 'discussion_id' => self::RESTRICTED_DISCUSSION, 'number' => 1, 'user_id' => 1, 'type' => 'comment', 'content' => '<t><p>Secret.</p></t>', 'created_at' => $old],
+                ['id' => 5, 'discussion_id' => self::PENDING_ARTICLE, 'number' => 1, 'user_id' => self::WRITER, 'type' => 'comment', 'content' => '<t><p>Pending.</p></t>', 'created_at' => $old],
+                ['id' => 6, 'discussion_id' => self::FRESH_PUBLISHED_ARTICLE, 'number' => 1, 'user_id' => self::WRITER, 'type' => 'comment', 'content' => '<t><p>Published.</p></t>', 'created_at' => $now],
             ],
             'discussion_tag' => [
                 ['discussion_id' => self::RESTRICTED_DISCUSSION, 'tag_id' => 9],
             ],
             'blog_meta' => [
                 ['id' => 1, 'discussion_id' => self::DISCUSSION_WITH_META, 'summary' => 'Original summary.', 'is_featured' => 0, 'is_sized' => 0, 'is_pending_review' => 0],
+                ['id' => 2, 'discussion_id' => self::PENDING_ARTICLE, 'summary' => 'Pending summary.', 'is_featured' => 0, 'is_sized' => 0, 'is_pending_review' => 1],
+                ['id' => 3, 'discussion_id' => self::FRESH_PUBLISHED_ARTICLE, 'summary' => 'Published summary.', 'is_featured' => 0, 'is_sized' => 0, 'is_pending_review' => 0],
             ],
         ]);
 
@@ -184,8 +193,8 @@ class CreateBlogMetaTest extends TestCase
         );
 
         $this->assertEquals(422, $response->getStatusCode());
-        // Only the fixture row for DISCUSSION_WITH_META exists — no orphan was created.
-        $this->assertEquals(1, $this->database()->table('blog_meta')->count());
+        // Only the fixture rows exist — no orphan was created.
+        $this->assertEquals(3, $this->database()->table('blog_meta')->count());
     }
 
     #[Test]
@@ -197,5 +206,45 @@ class CreateBlogMetaTest extends TestCase
         // visibility scope, so an invisible discussion must not resolve.
         $this->assertGreaterThanOrEqual(400, $response->getStatusCode());
         $this->assertNull($this->database()->table('blog_meta')->where('discussion_id', self::RESTRICTED_DISCUSSION)->first());
+    }
+
+    #[Test]
+    public function creating_meta_again_does_not_publish_a_pending_article(): void
+    {
+        $this->setting('blog_requires_review', '1');
+
+        $response = $this->postMeta(self::WRITER, self::PENDING_ARTICLE, ['summary' => 'Resubmitted summary.']);
+
+        $this->assertEquals(201, $response->getStatusCode());
+
+        $meta = $this->database()->table('blog_meta')->where('discussion_id', self::PENDING_ARTICLE)->first();
+
+        $this->assertEquals(1, $meta->is_pending_review);
+        $this->assertSame('Resubmitted summary.', $meta->summary);
+
+        $guest = $this->send($this->request('GET', '/api/discussions/'.self::PENDING_ARTICLE));
+
+        $this->assertEquals(404, $guest->getStatusCode());
+    }
+
+    #[Test]
+    public function creating_meta_again_does_not_publish_a_pending_article_once_review_is_no_longer_required(): void
+    {
+        $response = $this->postMeta(self::WRITER, self::PENDING_ARTICLE);
+
+        $this->assertEquals(201, $response->getStatusCode());
+        $this->assertEquals(1, $this->database()->table('blog_meta')->where('discussion_id', self::PENDING_ARTICLE)->value('is_pending_review'));
+    }
+
+    #[Test]
+    public function creating_meta_again_keeps_a_published_article_published(): void
+    {
+        $this->setting('blog_requires_review', '1');
+
+        $response = $this->postMeta(self::WRITER, self::FRESH_PUBLISHED_ARTICLE);
+
+        $this->assertEquals(201, $response->getStatusCode());
+        $this->assertEquals(0, $this->database()->table('blog_meta')->where('discussion_id', self::FRESH_PUBLISHED_ARTICLE)->value('is_pending_review'));
+        $this->assertEquals(200, $this->send($this->request('GET', '/api/discussions/'.self::FRESH_PUBLISHED_ARTICLE))->getStatusCode());
     }
 }

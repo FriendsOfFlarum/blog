@@ -99,7 +99,7 @@ class BlogMetaResource extends Resource\AbstractDatabaseResource
                 // The field stays writable so clients may always send it, but
                 // the value only takes effect when an approver publishes a
                 // pending article — anything else is silently ignored, as in
-                // 1.x. On create the flag is computed in `creating()`.
+                // 1.x. New meta gets the flag in `creating()`.
                 ->writable()
                 ->set(function (BlogMeta $meta, ?bool $value, Context $context) {
                     if (
@@ -124,6 +124,11 @@ class BlogMetaResource extends Resource\AbstractDatabaseResource
      */
     public function creating(object $model, OriginalContext $context): ?object
     {
+        // Only an approver may publish a pending article, through the update endpoint.
+        if ($model->exists) {
+            return $model;
+        }
+
         // Auto approve if the article already existed or it does not require a review.
         if ($model->discussion->created_at->diffInSeconds(Carbon::now(), true) > 30 || !$this->settings->get('blog_requires_review')) {
             $model->is_pending_review = false;
