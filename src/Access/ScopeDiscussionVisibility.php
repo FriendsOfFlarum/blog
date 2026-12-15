@@ -37,7 +37,11 @@ class ScopeDiscussionVisibility
                 ->where('bm.is_pending_review', 1);
 
             if ($actor->exists) {
-                $query->where('bd.user_id', '!=', $actor->id);
+                // A deleted author leaves a null user_id, which `!=` never matches.
+                $query->where(function ($query) use ($actor) {
+                    $query->where('bd.user_id', '!=', $actor->id)
+                        ->orWhereNull('bd.user_id');
+                });
             }
         });
     }

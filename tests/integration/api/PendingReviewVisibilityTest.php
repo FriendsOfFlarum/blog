@@ -169,4 +169,20 @@ class PendingReviewVisibilityTest extends TestCase
         $this->assertEquals(200, $this->showStatus(self::AUTHOR), 'author');
         $this->assertEquals(200, $this->showStatus(self::MODERATOR), 'approver');
     }
+
+    #[Test]
+    public function pending_article_stays_hidden_after_its_author_is_deleted(): void
+    {
+        // Set directly: foreign keys aren't enforced in tests on SQLite.
+        $this->database()->table('discussions')->where('user_id', self::AUTHOR)->update(['user_id' => null]);
+
+        foreach ([2, self::OTHER_WRITER, null] as $actorId) {
+            $visible = $this->visibleIds($actorId);
+
+            $this->assertContains(self::PUBLISHED, $visible);
+            $this->assertNotContains(self::PENDING_BY_AUTHOR, $visible);
+        }
+
+        $this->assertContains(self::PENDING_BY_AUTHOR, $this->visibleIds(self::APPROVER));
+    }
 }
