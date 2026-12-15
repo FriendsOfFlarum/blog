@@ -136,4 +136,21 @@ class PendingReviewVisibilityTest extends TestCase
 
         $this->assertNotContains(self::PENDING_BY_AUTHOR, $visible);
     }
+
+    /**
+     * @test
+     */
+    public function pending_article_stays_hidden_after_its_author_is_deleted(): void
+    {
+        $this->database()->table('users')->where('id', self::AUTHOR)->delete();
+
+        foreach ([2, self::OTHER_WRITER, null] as $actorId) {
+            $visible = $this->visibleIds($actorId);
+
+            $this->assertContains(self::PUBLISHED, $visible);
+            $this->assertNotContains(self::PENDING_BY_AUTHOR, $visible);
+        }
+
+        $this->assertContains(self::PENDING_BY_AUTHOR, $this->visibleIds(self::APPROVER));
+    }
 }
