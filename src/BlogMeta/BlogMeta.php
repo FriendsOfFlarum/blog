@@ -15,6 +15,7 @@ use Flarum\Database\AbstractModel;
 use Flarum\Database\ScopeVisibilityTrait;
 use Flarum\Discussion\Discussion;
 use Flarum\Foundation\EventGeneratorTrait;
+use Flarum\Tags\Tag;
 use FoF\Blog\Event\BlogMetaCreated;
 
 /**
@@ -125,6 +126,19 @@ class BlogMeta extends AbstractModel
     }
 
     /**
+     * Never below zero: the column is unsigned, so MySQL would refuse if the count was already too low.
+     *
+     * @internal
+     */
+    public static function changeTagCount(Tag $tag, int $delta): void
+    {
+        Tag::query()
+            ->whereKey($tag->id)
+            ->when($delta < 0, fn ($query) => $query->where('discussion_count', '>', 0))
+            ->increment('discussion_count', $delta);
+    }
+
+    /**
      * A change of privacy fires no event that would update these.
      */
     private function updateDiscussionCounts(): void
@@ -133,10 +147,12 @@ class BlogMeta extends AbstractModel
 
         foreach ($discussion->tags as $tag) {
             if ($discussion->hidden_at === null) {
-                $tag->increment('discussion_count', $discussion->is_private ? -1 : 1);
+                static::changeTagCount($tag, $discussion->is_private ? -1 : 1);
             }
 
-            $tag->refreshLastPostedDiscussion()->save();
+            if (!$discussion->is_private || $tag->last_posted_discussion_id == $discussion->id) {
+                $tag->refreshLastPostedDiscussion()->save();
+            }
         }
 
         if ($discussion->user) {

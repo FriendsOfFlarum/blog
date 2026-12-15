@@ -36,6 +36,7 @@ use FoF\Blog\Controller\BlogComposerController;
 use FoF\Blog\Controller\BlogItemController;
 use FoF\Blog\Controller\BlogOverviewController;
 use FoF\Blog\Listeners\CreateBlogMetaOnDiscussionCreate;
+use FoF\Blog\Listeners\ReviewDiscussionMovedToBlog;
 use FoF\Blog\Middleware\RedirectTrailingSlash;
 use FoF\Blog\Query\BlogArticleFilterGambit;
 use FoF\Blog\Query\FilterDiscussionsForBlogPosts;
@@ -111,7 +112,8 @@ return [
         ->addGambit(BlogArticleFilterGambit::class),
 
     (new Extend\Event())
-        ->listen(Saving::class, CreateBlogMetaOnDiscussionCreate::class),
+        ->listen(Saving::class, CreateBlogMetaOnDiscussionCreate::class)
+        ->listen(Saving::class, ReviewDiscussionMovedToBlog::class),
 
     (new Extend\Conditional())
         ->whenExtensionEnabled('fof-seo', fn () => [

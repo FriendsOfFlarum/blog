@@ -49,9 +49,11 @@ Serialized attributes: `featuredImage`, `summary`, `isFeatured`, `isSized`,
 | `POST /api/blog_default_image` | Upload the default article image (admin) |
 | `DELETE /api/blog_default_image` | Remove the default article image (admin) |
 
-Blog metadata is also created automatically: when a discussion is saved into a
-blog tag, a `BlogMeta` row is created (subject to the `blog.writeArticles`
-permission and the review settings).
+Blog metadata is also created automatically: when a discussion is created
+in a blog tag, a `BlogMeta` row is created (subject to the `blog.writeArticles`
+permission and the review settings). When an existing discussion is moved into a
+blog tag, one is only created if the article needs review, so an article's
+`blogMeta` can be `null`.
 
 ## Forum attributes
 
