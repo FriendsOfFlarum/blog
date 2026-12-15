@@ -60,8 +60,22 @@ class CreateBlogMetaOnDiscussionCreate
             return;
         }
 
-        // After the tags are synced, check if it's a blog article
-        $discussion->afterSave(function ($discussion) use ($event) {
+        $newTagIds = array_map(fn ($tag) => (int) ($tag['id'] ?? 0), (array) ($event->data['relationships']['tags']['data'] ?? []));
+
+        // Before the discussion is saved, as Flarum would keep it.
+        if (array_intersect($newTagIds, $this->blogTags)) {
+            $event->actor->assertCan('blog.writeArticles');
+        }
+
+        $callbacks = $discussion->releaseAfterSaveCallbacks();
+
+        // After the tags are synced, check if it's a blog article. In one transaction, so
+        // that a failure doesn't leave the discussion in the blog without its review state.
+        $discussion->afterSave(fn ($discussion) => $discussion->getConnection()->transaction(function () use ($discussion, $callbacks, $event) {
+            foreach ($callbacks as $callback) {
+                $callback($discussion);
+            }
+
             // Here it may happen that `$discussion->tags` gives an empty array because of a strange bug.
             // This can be reproduced when using the fof/discussion-language extension (v1.2.1)
             // For this reason we need to explictly reloag the tags relationship before using it here.
@@ -99,6 +113,6 @@ class CreateBlogMetaOnDiscussionCreate
                     $discussion->save();
                 }
             }
-        });
+        }));
     }
 }
