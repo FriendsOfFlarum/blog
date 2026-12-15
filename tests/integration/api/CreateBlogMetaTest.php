@@ -23,7 +23,7 @@ use PHPUnit\Framework\Attributes\Test;
 
 /**
  * Characterizes `POST /api/blogMeta` (the settings-modal path): writers may
- * attach meta to an existing discussion, a discussion only ever gets one meta
+ * attach meta to an existing discussion they authored or can edit, a discussion only ever gets one meta
  * record (creating again updates it), and the review flag of new meta is
  * computed server-side — articles older than 30 seconds are treated as
  * conversions of existing discussions and auto-approved even when review is
@@ -33,6 +33,7 @@ class CreateBlogMetaTest extends TestCase
 {
     use RetrievesAuthorizedUsers;
 
+    const OTHER_WRITER = 7; // writer who authored none of the discussions
     const WRITER = 3; // non-admin with blog.writeArticles only
 
     const OLD_DISCUSSION = 1;   // created long ago -> conversion, auto-approved
@@ -55,12 +56,14 @@ class CreateBlogMetaTest extends TestCase
             User::class => [
                 $this->normalUser(),
                 ['id' => self::WRITER, 'username' => 'writer', 'email' => 'writer@machine.local', 'is_email_confirmed' => 1],
+                ['id' => self::OTHER_WRITER, 'username' => 'otherwriter', 'email' => 'otherwriter@machine.local', 'is_email_confirmed' => 1],
             ],
             Group::class => [
                 ['id' => 100, 'name_singular' => 'Writer', 'name_plural' => 'Writers'],
             ],
             'group_user' => [
                 ['user_id' => self::WRITER, 'group_id' => 100],
+                ['user_id' => self::OTHER_WRITER, 'group_id' => 100],
             ],
             'group_permission' => [
                 ['group_id' => 100, 'permission' => 'blog.writeArticles'],
@@ -200,11 +203,13 @@ class CreateBlogMetaTest extends TestCase
     #[Test]
     public function writer_cannot_attach_meta_to_a_discussion_they_cannot_see(): void
     {
-        $response = $this->postMeta(self::WRITER, self::RESTRICTED_DISCUSSION, ['summary' => 'Sneaky.']);
+        foreach ([[], ['summary' => 'Sneaky.']] as $attributes) {
+            $response = $this->postMeta(self::WRITER, self::RESTRICTED_DISCUSSION, $attributes);
 
-        // Relationship resolution goes through the discussion resource's
-        // visibility scope, so an invisible discussion must not resolve.
-        $this->assertGreaterThanOrEqual(400, $response->getStatusCode());
+            $this->assertEquals(404, $response->getStatusCode());
+            $this->assertEquals(404, $this->postMeta(self::WRITER, 999, $attributes)->getStatusCode());
+        }
+
         $this->assertNull($this->database()->table('blog_meta')->where('discussion_id', self::RESTRICTED_DISCUSSION)->first());
     }
 
@@ -246,5 +251,68 @@ class CreateBlogMetaTest extends TestCase
         $this->assertEquals(201, $response->getStatusCode());
         $this->assertEquals(0, $this->database()->table('blog_meta')->where('discussion_id', self::FRESH_PUBLISHED_ARTICLE)->value('is_pending_review'));
         $this->assertEquals(200, $this->send($this->request('GET', '/api/discussions/'.self::FRESH_PUBLISHED_ARTICLE))->getStatusCode());
+    }
+
+    #[Test]
+    public function writer_cannot_create_or_replace_meta_on_another_authors_discussion(): void
+    {
+        $this->setting('blog_requires_review', '1');
+
+        $before = $this->database()->table('blog_meta')->orderBy('id')->get()->toArray();
+
+        foreach ([self::OLD_DISCUSSION, self::FRESH_DISCUSSION, self::FRESH_PUBLISHED_ARTICLE] as $discussionId) {
+            foreach ([[], ['summary' => 'Hijacked.']] as $attributes) {
+                $this->assertEquals(403, $this->postMeta(self::OTHER_WRITER, $discussionId, $attributes)->getStatusCode());
+            }
+        }
+
+        $this->assertEquals($before, $this->database()->table('blog_meta')->orderBy('id')->get()->toArray());
+    }
+
+    #[Test]
+    public function a_dotted_key_cannot_point_the_request_at_another_articles_meta(): void
+    {
+        $before = $this->database()->table('blog_meta')->orderBy('id')->get()->toArray();
+
+        $response = $this->send(
+            $this->request('POST', '/api/blogMeta', [
+                'authenticatedAs' => self::WRITER,
+                'json'            => [
+                    'data.relationships.discussion.data.id' => (string) self::PENDING_ARTICLE,
+                    'data'                                  => [
+                        'type'          => 'blogMeta',
+                        'relationships' => ['discussion' => ['data' => ['type' => 'discussions', 'id' => (string) self::OLD_DISCUSSION]]],
+                    ],
+                ],
+            ])
+        );
+
+        $this->assertEquals(201, $response->getStatusCode());
+        $this->assertTrue($this->database()->table('blog_meta')->where('discussion_id', self::OLD_DISCUSSION)->exists());
+
+        $after = $this->database()->table('blog_meta')->where('discussion_id', '!=', self::OLD_DISCUSSION)->orderBy('id')->get()->toArray();
+
+        $this->assertEquals($before, $after);
+        $this->assertEquals(404, $this->send($this->request('GET', '/api/discussions/'.self::PENDING_ARTICLE))->getStatusCode());
+    }
+
+    #[Test]
+    public function an_integer_discussion_id_updates_the_existing_record(): void
+    {
+        $response = $this->send(
+            $this->request('POST', '/api/blogMeta', [
+                'authenticatedAs' => self::WRITER,
+                'json'            => [
+                    'data' => [
+                        'type'          => 'blogMeta',
+                        'attributes'    => ['summary' => 'Replaced summary.'],
+                        'relationships' => ['discussion' => ['data' => ['type' => 'discussions', 'id' => self::DISCUSSION_WITH_META]]],
+                    ],
+                ],
+            ])
+        );
+
+        $this->assertEquals(201, $response->getStatusCode());
+        $this->assertSame(['Replaced summary.'], $this->database()->table('blog_meta')->where('discussion_id', self::DISCUSSION_WITH_META)->pluck('summary')->all());
     }
 }
