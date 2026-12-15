@@ -64,7 +64,7 @@ class CreateBlogMetaTest extends TestCase
             'discussions' => [
                 ['id' => self::OLD_DISCUSSION, 'title' => 'Old discussion', 'slug' => 'old-discussion', 'user_id' => self::WRITER, 'first_post_id' => 1, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old, 'is_private' => 0],
                 ['id' => self::FRESH_DISCUSSION, 'title' => 'Fresh discussion', 'slug' => 'fresh-discussion', 'user_id' => self::WRITER, 'first_post_id' => 2, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now, 'is_private' => 0],
-                ['id' => self::PENDING_ARTICLE, 'title' => 'Pending article', 'slug' => 'pending-article', 'user_id' => self::WRITER, 'first_post_id' => 3, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old, 'is_private' => 0],
+                ['id' => self::PENDING_ARTICLE, 'title' => 'Pending article', 'slug' => 'pending-article', 'user_id' => self::WRITER, 'first_post_id' => 3, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old, 'is_private' => 1],
                 ['id' => self::FRESH_PUBLISHED_ARTICLE, 'title' => 'Published article', 'slug' => 'published-article', 'user_id' => self::WRITER, 'first_post_id' => 4, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now, 'is_private' => 0],
             ],
             'posts' => [
