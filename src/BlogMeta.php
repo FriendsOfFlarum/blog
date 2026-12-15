@@ -87,6 +87,82 @@ class BlogMeta extends AbstractModel
         });
     }
 
+    public function save(array $options = [])
+    {
+        $privacyChanged = false;
+
+        // An article approved without its discussion becoming public would be out of everyone's reach.
+        $saved = $this->getConnection()->transaction(function () use ($options, &$privacyChanged) {
+            $saved = parent::save($options);
+
+            if ($saved && ($this->is_pending_review || $this->wasChanged('is_pending_review'))) {
+                $privacyChanged = $this->updateDiscussionPrivacy();
+            }
+
+            return $saved;
+        });
+
+        // Outside the transaction: on MariaDB, approving two articles in the same tag at once would fail.
+        if ($privacyChanged) {
+            $this->updateDiscussionCounts();
+        }
+
+        return $saved;
+    }
+
+    /**
+     * Saving the discussion lets every extension's privacy check run again.
+     */
+    private function updateDiscussionPrivacy(): bool
+    {
+        $discussion = $this->discussion;
+
+        if (!$discussion) {
+            return false;
+        }
+
+        // A discussion being created is counted once it has its first post.
+        if ($discussion->wasRecentlyCreated) {
+            $discussion->save();
+
+            return false;
+        }
+
+        // Locked and read again: another approval may have changed it since it was loaded.
+        $current = Discussion::query()->lockForUpdate()->find($discussion->id);
+
+        if (!$current) {
+            return false;
+        }
+
+        $discussion->setRawAttributes($current->getAttributes(), true);
+
+        $wasPrivate = (bool) $discussion->is_private;
+        $discussion->save();
+
+        return (bool) $discussion->is_private !== $wasPrivate;
+    }
+
+    /**
+     * A change of privacy fires no event that would update these.
+     */
+    private function updateDiscussionCounts(): void
+    {
+        $discussion = $this->discussion;
+
+        foreach ($discussion->tags as $tag) {
+            if ($discussion->hidden_at === null) {
+                $tag->increment('discussion_count', $discussion->is_private ? -1 : 1);
+            }
+
+            $tag->refreshLastPostedDiscussion()->save();
+        }
+
+        if ($discussion->user) {
+            $discussion->user->refreshDiscussionCount()->save();
+        }
+    }
+
     public function discussion(): BelongsTo
     {
         return $this->belongsTo(Discussion::class);

@@ -90,7 +90,7 @@ class UpdateBlogMetaTest extends TestCase
                 ['group_id' => 104, 'permission' => 'discussion.rename'],
             ],
             Discussion::class => [
-                ['id' => 1, 'title' => 'Pending article', 'slug' => 'pending-article', 'user_id' => self::AUTHOR, 'first_post_id' => 1, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now],
+                ['id' => 1, 'title' => 'Pending article', 'slug' => 'pending-article', 'user_id' => self::AUTHOR, 'first_post_id' => 1, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now, 'is_private' => 1],
                 ['id' => 2, 'title' => 'Published article', 'slug' => 'published-article', 'user_id' => self::AUTHOR, 'first_post_id' => 2, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now],
             ],
             Post::class => [

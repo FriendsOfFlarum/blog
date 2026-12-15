@@ -77,7 +77,7 @@ class CreateBlogMetaTest extends TestCase
                 ['id' => self::FRESH_DISCUSSION, 'title' => 'Fresh discussion', 'slug' => 'fresh-discussion', 'user_id' => self::WRITER, 'first_post_id' => 2, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now],
                 ['id' => self::DISCUSSION_WITH_META, 'title' => 'Existing article', 'slug' => 'existing-article', 'user_id' => self::WRITER, 'first_post_id' => 3, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old],
                 ['id' => self::RESTRICTED_DISCUSSION, 'title' => 'Staff only', 'slug' => 'staff-only', 'user_id' => 1, 'first_post_id' => 4, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old],
-                ['id' => self::PENDING_ARTICLE, 'title' => 'Pending article', 'slug' => 'pending-article', 'user_id' => self::WRITER, 'first_post_id' => 5, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old],
+                ['id' => self::PENDING_ARTICLE, 'title' => 'Pending article', 'slug' => 'pending-article', 'user_id' => self::WRITER, 'first_post_id' => 5, 'comment_count' => 1, 'created_at' => $old, 'last_posted_at' => $old, 'is_private' => 1],
                 ['id' => self::FRESH_PUBLISHED_ARTICLE, 'title' => 'Fresh published article', 'slug' => 'fresh-published-article', 'user_id' => self::WRITER, 'first_post_id' => 6, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now],
             ],
             Post::class => [
