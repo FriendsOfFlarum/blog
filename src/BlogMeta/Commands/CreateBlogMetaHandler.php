@@ -93,11 +93,14 @@ class CreateBlogMetaHandler
         $blogMeta->is_featured = Arr::get($data, 'attributes.isFeatured', false);
         $blogMeta->is_sized = Arr::get($data, 'attributes.isSized', false);
 
-        // Auto approve if an article already existed or it does not require a review
-        if ($discussion->created_at->diffInSeconds(\Carbon\Carbon::now()) > 30 || $this->settings->get('blog_requires_review', false) == false) {
-            $blogMeta->is_pending_review = false;
-        } else {
-            $blogMeta->is_pending_review = !$actor->can('blog.autoApprovePosts');
+        // Only an approver may publish a pending article, through UpdateBlogMeta.
+        if (!$blogMeta->exists) {
+            // Discussions older than 30 seconds are conversions of existing discussions.
+            if ($discussion->created_at->diffInSeconds(\Carbon\Carbon::now()) > 30 || $this->settings->get('blog_requires_review', false) == false) {
+                $blogMeta->is_pending_review = false;
+            } else {
+                $blogMeta->is_pending_review = !$actor->can('blog.autoApprovePosts');
+            }
         }
 
         // Allow extensions to add their own attributes
