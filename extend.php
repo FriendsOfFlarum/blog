@@ -74,6 +74,9 @@ return [
     (new Extend\ModelVisibility(Discussion::class))
         ->scope(ScopeDiscussionVisibility::class),
 
+    (new Extend\Policy())
+        ->modelPolicy(BlogMeta::class, Access\BlogMetaPolicy::class),
+
     (new Extend\ApiController(FlarumController\CreateDiscussionController::class))
         ->addInclude(['blogMeta', 'firstPost', 'user']),
 

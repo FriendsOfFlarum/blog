@@ -22,6 +22,7 @@ class CreateBlogMetaTest extends TestCase
 {
     use RetrievesAuthorizedUsers;
 
+    const OTHER_WRITER = 7; // writer who authored none of the discussions
     const WRITER = 3; // non-admin with blog.writeArticles only
 
     const OLD_DISCUSSION = 1;   // created long ago -> conversion, auto-approved
@@ -43,6 +44,7 @@ class CreateBlogMetaTest extends TestCase
             'users' => [
                 $this->normalUser(),
                 ['id' => self::WRITER, 'username' => 'writer', 'email' => 'writer@machine.local', 'is_email_confirmed' => 1],
+                ['id' => self::OTHER_WRITER, 'username' => 'otherwriter', 'email' => 'otherwriter@machine.local', 'is_email_confirmed' => 1],
                 ['id' => self::APPROVER, 'username' => 'approver', 'email' => 'approver@machine.local', 'is_email_confirmed' => 1],
             ],
             'groups' => [
@@ -51,6 +53,7 @@ class CreateBlogMetaTest extends TestCase
             ],
             'group_user' => [
                 ['user_id' => self::WRITER, 'group_id' => 100],
+                ['user_id' => self::OTHER_WRITER, 'group_id' => 100],
                 ['user_id' => self::APPROVER, 'group_id' => 101],
             ],
             'group_permission' => [
@@ -211,5 +214,25 @@ class CreateBlogMetaTest extends TestCase
 
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertSame(0, $this->isPendingReview(self::PENDING_ARTICLE));
+    }
+
+    /**
+     * @test
+     */
+    public function writer_cannot_create_or_replace_meta_on_another_authors_discussion(): void
+    {
+        $this->setting('blog_requires_review', '1');
+
+        $before = $this->database()->table('blog_meta')->orderBy('id')->get()->toArray();
+
+        foreach ([self::OLD_DISCUSSION, self::FRESH_DISCUSSION, self::FRESH_PUBLISHED_ARTICLE] as $discussionId) {
+            foreach ([[], ['summary' => 'Hijacked.']] as $attributes) {
+                $this->assertEquals(403, $this->postMeta(self::OTHER_WRITER, $discussionId, $attributes)->getStatusCode());
+            }
+        }
+
+        $this->assertEquals(404, $this->postMeta(self::OTHER_WRITER, self::PENDING_ARTICLE, ['summary' => 'Hijacked.'])->getStatusCode());
+
+        $this->assertEquals($before, $this->database()->table('blog_meta')->orderBy('id')->get()->toArray());
     }
 }
