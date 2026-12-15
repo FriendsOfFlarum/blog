@@ -27,6 +27,7 @@ use FoF\Blog\Api\Controller\DeleteDefaultBlogImageController;
 use FoF\Blog\Api\Controller\UploadDefaultBlogImageController;
 use FoF\Blog\Api\ForumResourceFields;
 use FoF\Blog\Api\Resource\BlogMetaResource;
+use FoF\Blog\Api\ReviewDiscussionMovedToBlog;
 use FoF\Blog\Api\TagResourceFields;
 use FoF\Blog\Listener\CreateBlogMetaOnDiscussionCreate;
 use FoF\Blog\Listener\UpdateSeoMeta;
@@ -96,6 +97,7 @@ return [
                 ->type('blogMeta')
                 ->includable(),
         ])
+        ->field('tags', ReviewDiscussionMovedToBlog::class)
         // Core's Show/Create endpoints already include `user` and `firstPost`
         // by default, so only `blogMeta` is added — and NOT on Index: forum-wide
         // discussion lists shouldn't pay for blog data. The blog overview

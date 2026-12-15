@@ -8,7 +8,7 @@ FoF Blog adds its own permission category (**Blog**) under
 
 | Permission | Key | Allows |
 | --- | --- | --- |
-| **Write articles** | `blog.writeArticles` | Create blog articles (create a discussion in a blog tag). Without it, creating a blog-tagged discussion is denied. Also allows editing the summary, featured image and display options of your own articles, and of other articles whose discussion you can rename or whose posts you can edit. |
+| **Write articles** | `blog.writeArticles` | Create blog articles (create a discussion in a blog tag, or move one into a blog tag). Without it, both are denied. Also allows editing the summary, featured image and display options of your own articles, and of other articles whose discussion you can rename or whose posts you can edit. |
 | **Auto-approve posts** | `blog.autoApprovePosts` | Bypass the review queue — articles by these users are published immediately even when review is required. |
 | **Approve posts** | `blog.canApprovePosts` | Approve articles that are pending review, and see pending articles. Does **not** require **write articles** — a reviewer-only group can publish pending articles but cannot edit their content. |
 
@@ -38,12 +38,18 @@ The flow:
 If **Require review** is off, articles are published immediately on creation
 (subject only to **write articles**).
 
+The same applies when an existing discussion is moved into a blog tag: if review
+is required and the user moving it lacks **auto-approve posts**, the discussion,
+replies included, is hidden until it is approved, even from that user unless they
+started it or can approve posts. Moving an article from one blog tag to another
+doesn't need a new review.
+
 ## How it's enforced
 
-Article creation is gated server-side: when a discussion is saved into a blog
+This is gated server-side: when a discussion is created in or moved into a blog
 tag, the extension checks `blog.writeArticles` and throws a permission error if
 the actor lacks it. The pending-review flag is then computed from the
-**Require review** setting and the author's **auto-approve posts** permission.
+**Require review** setting and that user's **auto-approve posts** permission.
 
 While an article is pending, its discussion is marked private, so it is left out
 of tag and author discussion counts and of each tag's latest activity. Only its

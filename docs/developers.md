@@ -68,9 +68,11 @@ Notes on the write model:
   follow the **Require review** setting and the author's auto-approve
   permission.
 
-Blog metadata is also created automatically: when a discussion is saved into a
-blog tag, a `BlogMeta` row is created (subject to the `blog.writeArticles`
-permission and the review settings).
+Blog metadata is also created automatically: when a discussion is created
+in a blog tag, a `BlogMeta` row is created (subject to the `blog.writeArticles`
+permission and the review settings). When an existing discussion is moved into a
+blog tag, one is only created if the article needs review, so an article's
+`blogMeta` can be `null`.
 
 ## Events
 
