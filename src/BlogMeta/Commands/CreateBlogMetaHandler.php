@@ -71,7 +71,6 @@ class CreateBlogMetaHandler
     {
         $actor = $command->actor;
 
-        // Make sure the actor can edit blog-data
         $actor->assertCan('blog.writeArticles');
 
         // Data
@@ -87,6 +86,10 @@ class CreateBlogMetaHandler
         ]);
 
         $blogMeta->discussion_id = $discussion->id;
+
+        $blogMeta->setRelation('discussion', $discussion);
+
+        $actor->assertCan('edit', $blogMeta);
 
         $blogMeta->featured_image = Arr::get($data, 'attributes.featuredImage', null);
         $blogMeta->summary = Arr::get($data, 'attributes.summary', null);

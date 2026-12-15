@@ -64,12 +64,12 @@ class UpdateBlogMetaHandler
     {
         $actor = $command->actor;
 
-        // Make sure the actor can edit blog-data
         $actor->assertCan('blog.writeArticles');
 
         // Data
         $id = $command->id;
-        $data = $command->data;
+        // `Arr::get()` prefers literal dotted keys, so expand them before checking what is being written.
+        $data = Arr::undot($command->data);
 
         // Validate ID
         if (empty($command->id) || !is_numeric($command->id)) {
@@ -83,6 +83,15 @@ class UpdateBlogMetaHandler
         // Update new blog meta
         /** @var BlogMeta $blogMeta */
         $blogMeta = BlogMeta::findOrFail($command->id);
+
+        $blogMeta->setRelation('discussion', $this->discussion->findOrFail($blogMeta->discussion_id, $actor));
+
+        // Approvers who cannot edit the article may still publish it.
+        $isOnlyApproving = $actor->can('blog.canApprovePosts') && array_keys((array) Arr::get($data, 'attributes')) === ['isPendingReview'];
+
+        if (!$isOnlyApproving) {
+            $actor->assertCan('edit', $blogMeta);
+        }
 
         // Featured image
         if (Arr::has($data, 'attributes.featuredImage')) {
