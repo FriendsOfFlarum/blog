@@ -85,8 +85,11 @@ class CreateBlogMetaOnDiscussionCreate
                     $isPendingReview
                 );
 
-                // Save meta
+                // The instance being created, which its tags and author don't count yet. Not kept
+                // afterwards: listeners would cache an empty `firstPost` on it.
+                $blogMeta->setRelation('discussion', $discussion);
                 $blogMeta->save();
+                $blogMeta->unsetRelation('discussion');
 
                 $this->dispatchEventsFor($blogMeta, $event->actor);
 

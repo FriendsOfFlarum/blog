@@ -39,3 +39,14 @@ Article creation is gated server-side: when a discussion is saved into a blog
 tag, the extension checks `blog.writeArticles` and throws a permission error if
 the actor lacks it. The pending-review flag is then computed from the
 **Require review** setting and the author's **auto-approve posts** permission.
+
+While an article is pending, its discussion is marked private, so it is left out
+of tag and author discussion counts and of each tag's latest activity. Only its
+author and users with **approve posts** can see it. Approving it makes it public
+and updates those counts, unless another extension (such as Approval) keeps the
+discussion private too.
+
+Disabling FoF Blog doesn't publish pending articles: they stay private, out of
+reach until it is enabled again. (If Approval is also holding one, approving its
+post in the meantime does publish it.) Uninstalling FoF Blog (purging its data)
+turns them into hidden discussions, which moderators can restore or delete.

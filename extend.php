@@ -21,7 +21,9 @@ use Flarum\Discussion\Search\DiscussionSearcher;
 use Flarum\Extend;
 use Flarum\Http\Middleware\ResolveRoute;
 use Flarum\Tags\Api\Serializer\TagSerializer;
+use FoF\Blog\Access\PendingDiscussionIsPrivate;
 use FoF\Blog\Access\ScopeDiscussionVisibility;
+use FoF\Blog\Access\ScopePrivateDiscussionVisibility;
 use FoF\Blog\Api\AttachForumSerializerAttributes;
 use FoF\Blog\Api\AttatchTagSerializerAttributes;
 use FoF\Blog\Api\Controller\CreateBlogMetaController;
@@ -72,7 +74,11 @@ return [
         ->hasOne('blogMeta', BlogMeta::class, 'discussion_id'),
 
     (new Extend\ModelVisibility(Discussion::class))
-        ->scope(ScopeDiscussionVisibility::class),
+        ->scope(ScopeDiscussionVisibility::class)
+        ->scope(ScopePrivateDiscussionVisibility::class, 'viewPrivate'),
+
+    (new Extend\ModelPrivate(Discussion::class))
+        ->checker(PendingDiscussionIsPrivate::class),
 
     (new Extend\Policy())
         ->modelPolicy(BlogMeta::class, Access\BlogMetaPolicy::class),

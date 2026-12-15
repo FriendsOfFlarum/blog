@@ -58,7 +58,7 @@ class UpdateBlogMetaTest extends TestCase
             'group_user'       => $groupUser,
             'group_permission' => $permissions,
             'discussions'      => [
-                ['id' => self::PENDING, 'title' => 'Pending article', 'slug' => 'pending-article', 'user_id' => self::AUTHOR, 'first_post_id' => 1, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now, 'is_private' => 0],
+                ['id' => self::PENDING, 'title' => 'Pending article', 'slug' => 'pending-article', 'user_id' => self::AUTHOR, 'first_post_id' => 1, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now, 'is_private' => 1],
                 ['id' => self::PUBLISHED, 'title' => 'Published article', 'slug' => 'published-article', 'user_id' => self::AUTHOR, 'first_post_id' => 2, 'comment_count' => 1, 'created_at' => $now, 'last_posted_at' => $now, 'is_private' => 0],
             ],
             'posts' => [
