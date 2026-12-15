@@ -58,10 +58,11 @@ Notes on the write model:
   as the write-only `newBlogMeta` attribute (`{featuredImage, summary, isSized}`
   or `null`). It is consumed server-side and never serialized back — responses
   carry the `blogMeta` relationship instead.
-- On `PATCH /api/blogMeta/{id}`, `isPendingReview` is always accepted but only
-  takes effect when an approver publishes a *pending* article; for anyone else
-  the flag is silently ignored. Content fields (`summary`, `featuredImage`,
-  `isFeatured`, `isSized`) are writable by writers only.
+- On `PATCH /api/blogMeta/{id}`, `isPendingReview` only takes effect when an
+  approver publishes a *pending* article; for anyone else who can edit the
+  article the flag is silently ignored. Content fields (`summary`, `featuredImage`,
+  `isFeatured`, `isSized`) are writable by writers who authored the
+  discussion, or can rename it or edit its posts.
 - Review state on create is computed server-side: discussions older than 30
   seconds (conversions of existing discussions) are auto-approved; fresh ones
   follow the **Require review** setting and the author's auto-approve
@@ -86,8 +87,9 @@ All events live in `FoF\Blog\Event` and carry the `BlogMeta` (plus the acting
 
 ## Authorization
 
-Abilities are defined on `FoF\Blog\Access\BlogMetaPolicy`: `update` (writers or
-approvers may hit the update endpoint), `edit` (meta content is writer-only) and
+Abilities are defined on `FoF\Blog\Access\BlogMetaPolicy`: `update` (anyone who
+can `edit` or `approve`), `edit` (writers who authored the discussion, or can
+rename it or edit its posts) and
 `approve` (publishing is approver-only). See
 [Permissions & the review workflow](permissions.md).
 

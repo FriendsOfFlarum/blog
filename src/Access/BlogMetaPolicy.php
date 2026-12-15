@@ -18,24 +18,33 @@ use FoF\Blog\BlogMeta;
 class BlogMetaPolicy extends AbstractPolicy
 {
     /**
-     * Both writers and approvers may hit the update endpoint — which of the
+     * Both editors and approvers may hit the update endpoint — which of the
      * fields they may actually write is governed by `edit`/`approve`.
      */
     public function update(User $actor, BlogMeta $blogMeta): ?string
     {
-        if ($actor->hasPermission('blog.writeArticles') || $actor->hasPermission('blog.canApprovePosts')) {
+        if ($actor->can('edit', $blogMeta) || $actor->can('approve', $blogMeta)) {
             return $this->allow();
         }
 
         return null;
     }
 
-    /**
-     * Editing an article's meta content is reserved for writers.
-     */
     public function edit(User $actor, BlogMeta $blogMeta): ?string
     {
-        if ($actor->hasPermission('blog.writeArticles')) {
+        if (!$actor->hasPermission('blog.writeArticles')) {
+            return null;
+        }
+
+        $discussion = $blogMeta->discussion;
+
+        // No discussion yet: `creating()` checks again once it is set.
+        if (
+            !$discussion
+            || $discussion->user_id == $actor->id
+            || $actor->can('rename', $discussion)
+            || $actor->can('editPosts', $discussion)
+        ) {
             return $this->allow();
         }
 

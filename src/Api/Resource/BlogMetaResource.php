@@ -16,7 +16,10 @@ use Flarum\Api\Context;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource;
 use Flarum\Api\Schema;
+use Flarum\Database\IntegerKey;
+use Flarum\Discussion\Discussion;
 use Flarum\Settings\SettingsRepositoryInterface;
+use Flarum\User\Exception\PermissionDeniedException;
 use FoF\Blog\BlogMeta;
 use FoF\Blog\BlogMetaValidator;
 use FoF\Blog\Event\BlogMetaSaving;
@@ -50,17 +53,40 @@ class BlogMetaResource extends Resource\AbstractDatabaseResource
         $query->whereVisibleTo($context->getActor());
     }
 
+    public function find(string $id, OriginalContext $context): ?object
+    {
+        $meta = parent::find($id, $context);
+
+        // Checked here rather than in `scope()`, which also runs for every
+        // discussion list that includes its articles' meta.
+        if ($meta && !$meta->discussion()->whereVisibleTo($context->getActor())->exists()) {
+            return null;
+        }
+
+        return $meta;
+    }
+
     public function newModel(OriginalContext $context): object
     {
         // A discussion only ever has one meta record: "creating" meta for a
         // discussion that already has one updates the existing record instead.
-        if ($context->creating(self::class) && ($discussionId = Arr::get($context->body(), 'data.relationships.discussion.data.id'))) {
-            BlogMeta::unguard();
+        // Not `Arr::get()`: it would prefer a literal dotted key, which the
+        // relationship itself is not read from.
+        $discussionId = $context->creating(self::class)
+            ? $context->body()['data']['relationships']['discussion']['data']['id'] ?? null
+            : null;
 
-            return BlogMeta::firstOrNew(['discussion_id' => (int) $discussionId]);
+        $discussion = (is_string($discussionId) || is_int($discussionId)) && IntegerKey::fits(new Discussion(), (string) $discussionId)
+            ? Discussion::whereVisibleTo($context->getActor())->find((int) $discussionId)
+            : null;
+
+        if (!$discussion) {
+            return parent::newModel($context);
         }
 
-        return parent::newModel($context);
+        BlogMeta::unguard();
+
+        return BlogMeta::firstOrNew(['discussion_id' => $discussion->id])->setRelation('discussion', $discussion);
     }
 
     public function endpoints(): array
@@ -72,8 +98,6 @@ class BlogMetaResource extends Resource\AbstractDatabaseResource
                 ->defaultInclude(['discussion']),
             Endpoint\Update::make()
                 ->authenticated()
-                // Writers edit content, approvers publish — the fields govern
-                // what each may actually write.
                 ->can('update')
                 ->defaultInclude(['discussion']),
         ];
@@ -81,20 +105,19 @@ class BlogMetaResource extends Resource\AbstractDatabaseResource
 
     public function fields(): array
     {
-        // Meta content is writer-only; approvers may only publish (see below).
-        $writerOnly = fn (BlogMeta $meta, Context $context) => $context->getActor()->can('edit', $meta);
+        $canEdit = fn (BlogMeta $meta, Context $context) => $context->getActor()->can('edit', $meta);
 
         return [
             Schema\Str::make('featuredImage')
                 ->nullable()
-                ->writable($writerOnly),
+                ->writable($canEdit),
             Schema\Str::make('summary')
                 ->nullable()
-                ->writable($writerOnly),
+                ->writable($canEdit),
             Schema\Boolean::make('isFeatured')
-                ->writable($writerOnly),
+                ->writable($canEdit),
             Schema\Boolean::make('isSized')
-                ->writable($writerOnly),
+                ->writable($canEdit),
             Schema\Boolean::make('isPendingReview')
                 // The field stays writable so clients may always send it, but
                 // the value only takes effect when an approver publishes a
@@ -124,6 +147,14 @@ class BlogMetaResource extends Resource\AbstractDatabaseResource
      */
     public function creating(object $model, OriginalContext $context): ?object
     {
+        $context->getActor()->assertCan('edit', $model);
+
+        // The record was looked up before the relationship was resolved: never
+        // move one to another discussion, or add a second to the same one.
+        if (BlogMeta::where('discussion_id', $model->discussion_id)->value('id') !== $model->id) {
+            throw new PermissionDeniedException();
+        }
+
         // Only an approver may publish a pending article, through the update endpoint.
         if ($model->exists) {
             return $model;
