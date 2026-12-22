@@ -99,6 +99,11 @@ class UpdateSeoMeta
 
         $meta = SeoMeta::findByObjectType('blogs', $event->blogMeta->id);
 
+        // A record just created hasn't loaded the column's default, which is on.
+        if (!$meta->wasRecentlyCreated && !$meta->auto_update_data) {
+            return;
+        }
+
         $this->updateMeta($meta, $event->blogMeta);
 
         $meta->save();

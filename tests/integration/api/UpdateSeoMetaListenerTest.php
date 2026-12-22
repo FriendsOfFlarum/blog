@@ -145,4 +145,22 @@ class UpdateSeoMetaListenerTest extends TestCase
         $this->assertSame('foreign.png', $seoMeta->open_graph_image);
         $this->assertSame('some-other-extension', $seoMeta->open_graph_image_source);
     }
+
+    #[Test]
+    public function customised_seo_meta_is_left_alone_when_auto_update_is_off(): void
+    {
+        $this->prepareDatabase([
+            'seo_meta' => [
+                ['id' => 1, 'object_type' => 'blogs', 'object_id' => 1, 'auto_update_data' => 0, 'title' => 'Custom title', 'description' => 'Custom description.', 'open_graph_image' => 'custom.png', 'open_graph_image_source' => 'auto', 'created_at' => Carbon::parse('2025-01-01 00:00:00')],
+            ],
+        ]);
+
+        $this->patchMeta(['summary' => 'Updated summary.', 'featuredImage' => 'new-cover.png']);
+
+        $seoMeta = $this->seoMeta();
+
+        $this->assertSame('Custom title', $seoMeta->title);
+        $this->assertSame('Custom description.', $seoMeta->description);
+        $this->assertSame('custom.png', $seoMeta->open_graph_image);
+    }
 }
