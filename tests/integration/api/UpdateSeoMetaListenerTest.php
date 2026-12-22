@@ -20,9 +20,7 @@ use Flarum\User\User;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * Characterizes {@see \FoF\Blog\Listener\UpdateSeoMeta}: updating an article's
- * blog meta syncs the fof/seo record, and the Open Graph image is only touched
- * when this extension (or its v17 predecessor) owns it.
+ * @see \FoF\Blog\Listener\UpdateSeoMeta
  */
 class UpdateSeoMetaListenerTest extends TestCase
 {
@@ -162,5 +160,49 @@ class UpdateSeoMetaListenerTest extends TestCase
         $this->assertSame('Custom title', $seoMeta->title);
         $this->assertSame('Custom description.', $seoMeta->description);
         $this->assertSame('custom.png', $seoMeta->open_graph_image);
+    }
+
+    protected function renameArticle(string $title): void
+    {
+        $response = $this->send(
+            $this->request('PATCH', '/api/discussions/1', [
+                'authenticatedAs' => 1,
+                'json'            => [
+                    'data' => [
+                        'type'       => 'discussions',
+                        'id'         => '1',
+                        'attributes' => ['title' => $title],
+                    ],
+                ],
+            ])
+        );
+
+        $this->assertEquals(200, $response->getStatusCode());
+    }
+
+    #[Test]
+    public function renaming_an_article_without_a_seo_record_creates_a_complete_one(): void
+    {
+        $this->renameArticle('Renamed article');
+
+        $seoMeta = $this->seoMeta();
+
+        $this->assertNotNull($seoMeta);
+        $this->assertSame('Renamed article', $seoMeta->title);
+        $this->assertSame('Original summary.', $seoMeta->description);
+    }
+
+    #[Test]
+    public function renaming_an_article_keeps_customised_seo_meta_when_auto_update_is_off(): void
+    {
+        $this->prepareDatabase([
+            'seo_meta' => [
+                ['id' => 1, 'object_type' => 'blogs', 'object_id' => 1, 'auto_update_data' => 0, 'title' => 'Custom title', 'created_at' => Carbon::parse('2025-01-01 00:00:00')],
+            ],
+        ]);
+
+        $this->renameArticle('Renamed article');
+
+        $this->assertSame('Custom title', $this->seoMeta()->title);
     }
 }
