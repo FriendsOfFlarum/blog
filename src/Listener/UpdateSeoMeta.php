@@ -78,7 +78,7 @@ class UpdateSeoMeta
         }
 
         // Do not auto update
-        if (!$meta->auto_update_data) {
+        if (!$this->autoUpdates($meta)) {
             return;
         }
 
@@ -99,9 +99,19 @@ class UpdateSeoMeta
 
         $meta = SeoMeta::findByObjectType('blogs', $event->blogMeta->id);
 
+        if (!$this->autoUpdates($meta)) {
+            return;
+        }
+
         $this->updateMeta($meta, $event->blogMeta);
 
         $meta->save();
+    }
+
+    private function autoUpdates(SeoMeta $meta): bool
+    {
+        // A record just created hasn't loaded the column's default, which is on.
+        return $meta->wasRecentlyCreated || $meta->auto_update_data;
     }
 
     public function onMetaCreated(Created $event): void
