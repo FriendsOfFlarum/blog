@@ -23,7 +23,6 @@ use Flarum\User\Exception\PermissionDeniedException;
 use FoF\Blog\BlogMeta;
 use FoF\Blog\BlogMetaValidator;
 use FoF\Blog\Event\BlogMetaSaving;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Tobyz\JsonApiServer\Context as OriginalContext;
 
@@ -48,18 +47,14 @@ class BlogMetaResource extends Resource\AbstractDatabaseResource
         return BlogMeta::class;
     }
 
-    public function scope(Builder $query, OriginalContext $context): void
-    {
-        $query->whereVisibleTo($context->getActor());
-    }
-
     public function find(string $id, OriginalContext $context): ?object
     {
         $meta = parent::find($id, $context);
 
         // Checked here rather than in `scope()`, which also runs for every
-        // discussion list that includes its articles' meta.
-        if ($meta && !$meta->discussion()->whereVisibleTo($context->getActor())->exists()) {
+        // discussion list that includes its articles' meta: those discussions
+        // are already visible.
+        if ($meta && !BlogMeta::whereVisibleTo($context->getActor())->whereKey($meta->id)->exists()) {
             return null;
         }
 

@@ -12,3 +12,8 @@ parameters:
       - *.blade.php
       - vendor/flarum/tags/extend.php
   databaseMigrationsPath: ['migrations']
+  ignoreErrors:
+    # Forums may still have a fof/seo before 4.1.1, which lacks the method.
+    - identifier: function.alreadyNarrowedType
+      message: '#method_exists\(\).*FoF\\Seo\\Extend\\SEO.*objectType#'
+      path: extend.php
