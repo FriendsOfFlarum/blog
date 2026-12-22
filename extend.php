@@ -21,6 +21,7 @@ use Flarum\Extend;
 use Flarum\Http\Middleware\ResolveRoute;
 use Flarum\Tags\Api\Resource\TagResource;
 use FoF\Blog\Access\PendingDiscussionIsPrivate;
+use FoF\Blog\Access\ScopeBlogMetaVisibility;
 use FoF\Blog\Access\ScopeDiscussionVisibility;
 use FoF\Blog\Access\ScopePrivateDiscussionVisibility;
 use FoF\Blog\Api\Controller\DeleteDefaultBlogImageController;
@@ -71,6 +72,9 @@ return [
     (new Extend\ModelVisibility(Discussion::class))
         ->scope(ScopeDiscussionVisibility::class)
         ->scope(ScopePrivateDiscussionVisibility::class, 'viewPrivate'),
+
+    (new Extend\ModelVisibility(BlogMeta::class))
+        ->scope(ScopeBlogMetaVisibility::class),
 
     (new Extend\ModelPrivate(Discussion::class))
         ->checker(PendingDiscussionIsPrivate::class),
@@ -140,14 +144,23 @@ return [
         ->listen(Saving::class, CreateBlogMetaOnDiscussionCreate::class),
 
     (new Extend\Conditional())
-        ->whenExtensionEnabled('fof-seo', fn () => [
-            (new \FoF\Seo\Extend\SEO())
+        ->whenExtensionEnabled('fof-seo', function () {
+            $seo = (new \FoF\Seo\Extend\SEO())
                 ->addExtender('blog_category', SeoBlogOverviewMeta::class)
-                ->addExtender('blog_article', SeoBlogArticleMeta::class),
+                ->addExtender('blog_article', SeoBlogArticleMeta::class);
 
-            (new Extend\Event())
-                ->subscribe(UpdateSeoMeta::class),
-        ])
+            // Not in fof/seo before 4.1.1.
+            if (method_exists($seo, 'objectType')) {
+                $seo->objectType('blogs', BlogMeta::class);
+            }
+
+            return [
+                $seo,
+
+                (new Extend\Event())
+                    ->subscribe(UpdateSeoMeta::class),
+            ];
+        })
         ->whenExtensionEnabled('flarum-audit', fn () => [
             (new \Flarum\Audit\Extend\Audit())
                 ->group('fof-blog')

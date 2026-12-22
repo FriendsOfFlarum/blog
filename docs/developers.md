@@ -125,6 +125,14 @@ classes when the extension is absent or disabled. The drivers
 (`FoF\Blog\SeoPage\*`) implement `FoF\Seo\Page\PageDriverInterface` and populate
 `FoF\Seo\SeoProperties` for the blog overview and article routes.
 
+An article's SEO meta is stored under the object type `blogs`, with the id of its
+`BlogMeta` record (not the discussion's). The type is registered with fof/seo
+4.1.1 and later, whose API lets whoever may configure SEO read and change the SEO
+meta of the articles they can see.
+
+`BlogMeta::whereVisibleTo($actor)` returns the meta of the articles whose
+discussion the actor can see.
+
 ## Default image storage
 
 The default article image is written through the `flarum-assets` filesystem disk
