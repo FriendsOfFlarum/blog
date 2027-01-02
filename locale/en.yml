@@ -30,7 +30,7 @@ fof-blog:
       add_sidebar_nav_text: "Include a link to the blog on the sidebar nav menu."
       categories_heading: "Categories"
       hide_tags_in_taglist_label: "Hide tags in taglist"
-      hide_tags_in_taglist_text: "When enabled, this extension will hide the blog tags from your homepage."
+      hide_tags_in_taglist_text: "Hide the blog tags from the tags page and the sidebar's tag list."
       show_tag_hierarchy_label: "Show tag hierarchy"
       show_tag_hierarchy_text: "Add spacing to child-categories and give the category-list a hierarchy."
       redirects_heading: "Redirects"
