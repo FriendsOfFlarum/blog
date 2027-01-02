@@ -19,8 +19,7 @@ function withoutHiddenTags(tags: Tag[]): Tag[] {
 export default function extendTagOverview(): void {
   // TagsPage has no extension point for which tags it lists, so narrow the
   // arguments: the original methods, and others' changes to them, still run.
-  override(TagsPage.prototype, 'tagTileListView', (original, pinned: Tag[]) => original(withoutHiddenTags(pinned)));
-  override(TagsPage.prototype, 'cloudView', (original, cloud: Tag[]) => original(withoutHiddenTags(cloud)));
+  override(TagsPage.prototype, ['tagTileListView', 'cloudView'], (original, tags: Tag[]) => original(withoutHiddenTags(tags)));
 
   extend(IndexSidebar.prototype, 'navItems', (items: ItemList<Mithril.Children>) => {
     hiddenTagIds().forEach((id) => items.remove(`tag${id}`));
