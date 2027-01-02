@@ -29,7 +29,7 @@ dialog (the cog on an article) or set when composing:
 | **Add hero** | Show the forum hero above the blog overview. |
 | **Add sidebar navigation** | Add a link to the blog in the index sidebar. |
 | **Category hierarchy** | Render blog categories as a parent/child hierarchy. |
-| **Hide tags in list** | Hide the blog tags from the normal discussion list. |
+| **Hide tags in taglist** | Hide the blog tags from the tags page and the sidebar's tag list. |
 | **Default article image** | A fallback cover image used when an article has none. Stored on the `flarum-assets` filesystem disk and downscaled to sane dimensions on upload. |
 
 ## Comments
